@@ -7,7 +7,7 @@ from matplotlib import pyplot as plt
 # CONFIG
 # =========================
 SEED = 42
-EPOCHS = 10
+EPOCHS = 2
 BATCH_SIZE = 32
 LEARNING_RATE = 1e-3
 USE_EARLY_STOPPING = True
@@ -86,19 +86,35 @@ test_ds  = test_ds.map(preprocess,  num_parallel_calls=AUTOTUNE).cache().prefetc
 input_dim = IMG_SIZE[0] * IMG_SIZE[1] * NUM_CHANNELS
 print("Input dim:", input_dim)
 
-layer_list = [keras.layers.Input(shape=(input_dim,))]
+model = keras.Sequential([
+    keras.layers.Input(shape=(input_dim,)),
 
-for i, units in enumerate(HIDDEN_UNITS):
-    layer_list.append(keras.layers.Dense(units, activation=ACTIVATION))
-    if i < len(DROPOUT_RATES) and DROPOUT_RATES[i] > 0:
-        layer_list.append(keras.layers.Dropout(DROPOUT_RATES[i]))
+    # hidden layer 1
+    keras.layers.Dense(256, activation="mish"),
+    keras.layers.Dropout(0.3),
 
-layer_list.append(keras.layers.Dense(num_classes, activation="softmax"))
+    # hidden layer 2
+    keras.layers.Dense(128, activation="relu"),
+    keras.layers.Dropout(0.2),
 
-model = keras.Sequential(layer_list)
+    # hidden layer 3
+    keras.layers.Dense(64, activation="relu"),
+    keras.layers.Dropout(0.2),
+
+    # hidden layer 4
+    keras.layers.Dense(32, activation="relu"),
+    keras.layers.Dropout(0.1),
+
+    # output
+    keras.layers.Dense(num_classes, activation="softmax")
+])
 
 model.compile(
-    optimizer=keras.optimizers.Adam(learning_rate=LEARNING_RATE),
+    optimizer=keras.optimizers.SGD(
+    learning_rate=LEARNING_RATE,
+    momentum=0.9,      
+    clipnorm=1.0         # gradient scaling
+),
     loss=keras.losses.SparseCategoricalCrossentropy(),
     metrics=["accuracy"]
 )
@@ -108,16 +124,19 @@ model.summary()
 # =========================
 # CALLBACKS
 # =========================
-callbacks = []
-
-if USE_EARLY_STOPPING:
-    callbacks.append(
-        keras.callbacks.EarlyStopping(
-            monitor="val_loss",
-            patience=PATIENCE,
-            restore_best_weights=True
-        )
+callbacks = [
+    keras.callbacks.ReduceLROnPlateau(
+        monitor="val_loss",
+        factor=0.5,
+        patience=2,
+        verbose=1
+    ),
+    keras.callbacks.EarlyStopping(
+        monitor="val_loss",
+        patience=5,
+        restore_best_weights=True
     )
+]
 
 # =========================
 # TRAIN
