@@ -1,5 +1,13 @@
-# Cats vs Dogs (CNN)
+'''
+Cats vs Dogs - Binary Image Classification CNN
+===============================================
 
+WHEN TO USE THIS CODE:
+- Your input data is RAW IMAGES (not text, not tabular data)
+- You have a BINARY classification problem (exactly 2 classes)
+- Your dataset is LARGE ENOUGH to train a CNN from scratch
+- Your images vary in angle, brightness, zoom → use augmentation to handle this
+'''
 import tensorflow as tf
 from tensorflow import keras as krs
 from matplotlib import pyplot as plt
