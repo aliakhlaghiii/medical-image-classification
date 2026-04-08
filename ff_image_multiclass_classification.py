@@ -86,7 +86,6 @@ test_ds  = test_ds.map(preprocess,  num_parallel_calls=AUTOTUNE).cache().prefetc
 input_dim = IMG_SIZE[0] * IMG_SIZE[1] * NUM_CHANNELS
 print("Input dim:", input_dim)
 
-# ✅ fix: اسم layer_list به جای layers
 layer_list = [keras.layers.Input(shape=(input_dim,))]
 
 for i, units in enumerate(HIDDEN_UNITS):
@@ -132,7 +131,7 @@ history = model.fit(
 )
 
 # =========================
-# FINAL TEST  ✅ فقط یه بار آخر
+# FINAL TEST
 # =========================
 test_loss, test_acc = model.evaluate(test_ds)
 print("Final Test Loss:", test_loss)
