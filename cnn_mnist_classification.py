@@ -21,7 +21,10 @@ VALIDATION_SPLIT = 0.1
 USE_EARLY_STOPPING = True
 PATIENCE = 3
 
-# Choose classification mode:
+# =========================
+# CHANGE HERE (binary vs multiclass)
+# =========================
+# TASK_MODE:
 # - "multiclass": 10 classes (0..9)
 # - "binary": target digit vs all other digits
 TASK_MODE = "multiclass"
@@ -74,6 +77,9 @@ def build_cnn(num_classes):
     model.add(keras.layers.Dense(128, activation="relu"))
     model.add(keras.layers.Dropout(0.2))
 
+    # CHANGE HERE:
+    # - multiclass -> Dense(10, softmax)
+    # - binary     -> Dense(1, sigmoid)
     if TASK_MODE == "multiclass":
         model.add(keras.layers.Dense(num_classes, activation="softmax", name="output"))
     else:
@@ -84,6 +90,8 @@ def build_cnn(num_classes):
 
 def compile_model(model):
     """Compile with correct loss/metrics for selected mode."""
+    # CHANGE HERE:
+    # output/loss/metric must always match TASK_MODE.
     if TASK_MODE == "multiclass":
         loss_fn = keras.losses.SparseCategoricalCrossentropy()
         metrics = [keras.metrics.SparseCategoricalAccuracy(name="accuracy")]

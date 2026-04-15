@@ -1,4 +1,4 @@
-# feedforward_multiclass_classification.py
+# feedforward_mnist_classification.py
 import numpy as np
 import tensorflow as tf
 from tensorflow import keras
@@ -21,8 +21,17 @@ HIDDEN_UNITS = [256, 128]
 DROPOUT_RATES = [0.3, 0.2]  # same length as HIDDEN_UNITS or empty []
 ACTIVATION = "relu"
 
-# Label mode:
-# "sparse" -> y labels are integers: 0..num_classes-1
+# =========================
+# CHANGE HERE (binary vs multiclass)
+# =========================
+# TASK_MODE:
+# - "multiclass": normal MNIST 10 classes (0..9)
+# - "binary": one-vs-rest using POSITIVE_DIGIT
+TASK_MODE = "multiclass"
+POSITIVE_DIGIT = 0
+
+# Label mode for multiclass only:
+# "sparse" -> y labels are integers 0..num_classes-1
 # "onehot" -> y labels are one-hot vectors
 LABEL_MODE = "sparse"
 
@@ -46,6 +55,9 @@ tf.random.set_seed(RANDOM_SEED)
 def load_data():
     # Example: MNIST
     (x_train, y_train), (x_test, y_test) = keras.datasets.mnist.load_data()
+    if TASK_MODE == "binary":
+        y_train = (y_train == POSITIVE_DIGIT).astype(np.int32)
+        y_test = (y_test == POSITIVE_DIGIT).astype(np.int32)
     return (x_train, y_train), (x_test, y_test)
 
 
@@ -65,6 +77,8 @@ def preprocess_x(x):
 
 def preprocess_y(y, num_classes=None):
     y = np.asarray(y)
+    if TASK_MODE == "binary":
+        return y.astype(np.float32).reshape(-1, 1)
     if LABEL_MODE == "sparse":
         # expected shape: (N,)
         return y.astype(np.int32)
@@ -80,6 +94,8 @@ def preprocess_y(y, num_classes=None):
 
 def infer_num_classes(y_train, y_test):
     # Works for sparse labels and one-hot labels
+    if TASK_MODE == "binary":
+        return 1
     if y_train.ndim == 1:
         return int(max(np.max(y_train), np.max(y_test))) + 1
     return y_train.shape[1]
@@ -100,16 +116,27 @@ def build_feedforward_model(input_dim, num_classes):
                 keras.layers.Dropout(DROPOUT_RATES[i], name=f"dropout_{i+1}")
             )
 
-    layers.append(
-        keras.layers.Dense(num_classes, activation="softmax", name="output")
-    )
+    # CHANGE HERE:
+    # - binary    -> Dense(1, sigmoid)
+    # - multiclass -> Dense(num_classes, softmax)
+    if TASK_MODE == "binary":
+        layers.append(keras.layers.Dense(1, activation="sigmoid", name="output"))
+    else:
+        layers.append(
+            keras.layers.Dense(num_classes, activation="softmax", name="output")
+        )
 
     model = keras.Sequential(layers, name="feedforward_multiclass")
     return model
 
 
 def compile_model(model):
-    if LABEL_MODE == "sparse":
+    # CHANGE HERE:
+    # output/loss/metric must match task mode.
+    if TASK_MODE == "binary":
+        loss_fn = keras.losses.BinaryCrossentropy()
+        acc_metric = keras.metrics.BinaryAccuracy(name="accuracy")
+    elif LABEL_MODE == "sparse":
         loss_fn = keras.losses.SparseCategoricalCrossentropy()
         acc_metric = keras.metrics.SparseCategoricalAccuracy(name="accuracy")
     else:
@@ -184,8 +211,8 @@ def main():
     x_train = preprocess_x(x_train)
     x_test = preprocess_x(x_test)
 
-    # For onehot mode we may need num_classes first
-    if LABEL_MODE == "onehot" and y_train.ndim == 1:
+    # For onehot multiclass mode we may need num_classes first
+    if TASK_MODE == "multiclass" and LABEL_MODE == "onehot" and y_train.ndim == 1:
         num_classes_tmp = int(max(np.max(y_train), np.max(y_test))) + 1
     else:
         num_classes_tmp = None
@@ -198,7 +225,9 @@ def main():
 
     print(f"x_train: {x_train.shape}, y_train: {y_train.shape}")
     print(f"x_test : {x_test.shape}, y_test : {y_test.shape}")
-    print(f"input_dim={input_dim}, num_classes={num_classes}")
+    print(f"TASK_MODE={TASK_MODE}, input_dim={input_dim}, num_classes={num_classes}")
+    if TASK_MODE == "binary":
+        print(f"Binary setup: digit {POSITIVE_DIGIT} vs all")
 
     model = build_feedforward_model(input_dim, num_classes)
     compile_model(model)

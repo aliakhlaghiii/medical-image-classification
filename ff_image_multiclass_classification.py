@@ -25,6 +25,13 @@ NORMALIZE = True
 AUTOTUNE = tf.data.AUTOTUNE
 
 # =========================
+# CHANGE HERE (binary vs multiclass)
+# =========================
+# "binary"   -> exactly 2 classes in folders
+# "multiclass" -> 3+ classes in folders
+TASK_MODE = "multiclass"
+
+# =========================
 # REPRODUCIBILITY
 # =========================
 np.random.seed(SEED)
@@ -66,6 +73,11 @@ num_classes = len(class_names)
 print("Classes:", class_names)
 print("Number of classes:", num_classes)
 
+if TASK_MODE == "binary" and num_classes != 2:
+    raise ValueError("TASK_MODE='binary' requires exactly 2 classes.")
+if TASK_MODE == "multiclass" and num_classes < 3:
+    raise ValueError("TASK_MODE='multiclass' requires at least 3 classes.")
+
 # =========================
 # PREPROCESS
 # =========================
@@ -105,19 +117,35 @@ model = keras.Sequential([
     keras.layers.Dense(32, activation="relu"),
     keras.layers.Dropout(0.1),
 
-    # output
-    keras.layers.Dense(num_classes, activation="softmax")
+    # CHANGE HERE:
+    # - binary     -> Dense(1, sigmoid)
+    # - multiclass -> Dense(num_classes, softmax)
+    keras.layers.Dense(1, activation="sigmoid") if TASK_MODE == "binary"
+    else keras.layers.Dense(num_classes, activation="softmax")
 ])
 
-model.compile(
-    optimizer=keras.optimizers.SGD(
-    learning_rate=LEARNING_RATE,
-    momentum=0.9,      
-    clipnorm=1.0         # gradient scaling
-),
-    loss=keras.losses.SparseCategoricalCrossentropy(),
-    metrics=["accuracy"]
-)
+# CHANGE HERE:
+# output/loss/metric must match the task mode.
+if TASK_MODE == "binary":
+    model.compile(
+        optimizer=keras.optimizers.SGD(
+            learning_rate=LEARNING_RATE,
+            momentum=0.9,
+            clipnorm=1.0,
+        ),
+        loss=keras.losses.BinaryCrossentropy(),
+        metrics=[keras.metrics.BinaryAccuracy(name="accuracy")],
+    )
+else:
+    model.compile(
+        optimizer=keras.optimizers.SGD(
+            learning_rate=LEARNING_RATE,
+            momentum=0.9,
+            clipnorm=1.0,
+        ),
+        loss=keras.losses.SparseCategoricalCrossentropy(),
+        metrics=[keras.metrics.SparseCategoricalAccuracy(name="accuracy")],
+    )
 
 model.summary()
 
