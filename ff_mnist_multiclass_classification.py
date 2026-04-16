@@ -4,6 +4,8 @@ import tensorflow as tf
 from tensorflow import keras
 from matplotlib import pyplot as plt
 
+from classification_eval import binary_eval, multiclass_eval
+
 
 # =========================
 # 1) CONFIG (edit quickly in exam)
@@ -290,6 +292,30 @@ def main():
     print("\nFinal Test Results")
     print(f"Test Loss: {final_test['loss']:.4f}")
     print(f"Test Accuracy: {final_test['accuracy']:.4f}")
+
+    y_score = model.predict(x_test, verbose=0)
+    if TASK_MODE == "multiclass":
+        if LABEL_MODE == "onehot":
+            y_true_eval = np.argmax(y_test, axis=1)
+        else:
+            y_true_eval = np.asarray(y_test).astype(int).ravel()
+        digit_labels = [str(i) for i in range(num_classes)]
+        multiclass_eval(
+            y_true_eval,
+            y_score,
+            digit_labels,
+            cm_title="MNIST (FF) confusion matrix",
+            roc_title="MNIST (FF) ROC (one-vs-rest)",
+        )
+    else:
+        binary_eval(
+            np.asarray(y_test).astype(int).ravel(),
+            y_score,
+            class_labels=(f"not {POSITIVE_DIGIT}", f"digit {POSITIVE_DIGIT}"),
+            threshold=0.5,
+            cm_title="MNIST (FF) binary confusion matrix",
+            roc_title="MNIST (FF) binary ROC",
+        )
 
     # Plots: train/val/test for loss + accuracy
     plot_curves(history, test_cb)

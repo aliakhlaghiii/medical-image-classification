@@ -6,6 +6,12 @@ Change the CONFIG section marked with "CHANGE HERE".
 import tensorflow as tf
 from tensorflow import keras as krs
 from matplotlib import pyplot as plt
+from classification_eval import (
+    binary_eval,
+    collect_labels_from_tf_dataset,
+    multiclass_eval,
+    predict_tf_dataset,
+)
 
 SEED = 42
 AUTOTUNE = tf.data.AUTOTUNE
@@ -186,6 +192,27 @@ history = model.fit(
 test_loss, test_acc = model.evaluate(test_ds)
 print("Test loss:", test_loss)
 print("Test acc :", test_acc)
+
+# ----- Confusion matrix, recall/precision, ROC (test set) -----
+y_true = collect_labels_from_tf_dataset(test_ds)
+y_score = predict_tf_dataset(model, test_ds)
+if TASK_MODE == "multiclass":
+    multiclass_eval(
+        y_true,
+        y_score,
+        list(class_names),
+        cm_title="Confusion matrix (true class code → predicted)",
+        roc_title="ROC curves (one-vs-rest)",
+    )
+else:
+    binary_eval(
+        y_true,
+        y_score,
+        class_labels=list(class_names),
+        threshold=0.5,
+        cm_title="Confusion matrix",
+        roc_title="ROC curve",
+    )
 
 plt.figure()
 plt.plot(history.history.get("loss", []), label="train_loss")

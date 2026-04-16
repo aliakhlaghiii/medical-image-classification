@@ -9,6 +9,8 @@ import tensorflow as tf
 from tensorflow import keras
 from matplotlib import pyplot as plt
 
+from classification_eval import binary_eval, multiclass_eval
+
 
 # =========================
 # CONFIG
@@ -188,6 +190,27 @@ def main():
     test_loss, test_acc = model.evaluate(x_test, y_test, verbose=0)
     print("\nFinal test loss:", round(float(test_loss), 4))
     print("Final test acc :", round(float(test_acc), 4))
+
+    y_score = model.predict(x_test, verbose=0)
+    if TASK_MODE == "multiclass":
+        digit_labels = [str(i) for i in range(10)]
+        multiclass_eval(
+            y_test,
+            y_score,
+            digit_labels,
+            cm_title="MNIST confusion matrix",
+            roc_title="MNIST ROC (one-vs-rest)",
+        )
+    else:
+        y_true_bin = y_test.astype(np.int32).ravel()
+        binary_eval(
+            y_true_bin,
+            y_score,
+            class_labels=(f"not {POSITIVE_DIGIT}", f"digit {POSITIVE_DIGIT}"),
+            threshold=0.5,
+            cm_title="MNIST binary confusion matrix",
+            roc_title="MNIST binary ROC",
+        )
 
     plot_curves(history)
 

@@ -3,6 +3,13 @@ import tensorflow as tf
 from tensorflow import keras
 from matplotlib import pyplot as plt
 
+from classification_eval import (
+    binary_eval,
+    collect_labels_from_tf_dataset,
+    multiclass_eval,
+    predict_tf_dataset,
+)
+
 # =========================
 # CONFIG
 # =========================
@@ -207,6 +214,27 @@ history = model.fit(
 test_loss, test_acc = model.evaluate(test_ds)
 print("Final Test Loss:", test_loss)
 print("Final Test Acc :", test_acc)
+
+# ----- Confusion matrix, recall/precision, ROC (test set) -----
+y_true = collect_labels_from_tf_dataset(test_ds)
+y_score = predict_tf_dataset(model, test_ds)
+if TASK_MODE == "multiclass":
+    multiclass_eval(
+        y_true,
+        y_score,
+        list(class_names),
+        cm_title="Confusion matrix (FF images)",
+        roc_title="ROC (one-vs-rest, FF images)",
+    )
+else:
+    binary_eval(
+        y_true,
+        y_score,
+        class_labels=list(class_names),
+        threshold=0.5,
+        cm_title="Confusion matrix (FF images, binary)",
+        roc_title="ROC (FF images, binary)",
+    )
 
 # =========================
 # PLOTS
