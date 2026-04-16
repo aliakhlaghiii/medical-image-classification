@@ -13,6 +13,12 @@ IMG_SIZE = (112, 112)
 BATCH_SIZE = 20
 EPOCHS = 20
 
+# EXAM TODO MAP (quick anchors to search):
+# - [EXAM_TODO_OPTIMIZER] where to switch optimizer / add momentum
+# - [EXAM_TODO_REGULARIZATION] where to add L1/L2
+# - [EXAM_TODO_DROPOUT] where to tune dropout rates
+# - [EXAM_TODO_ALTERNATIVE] extra methods (augmentation, schedulers, etc.)
+
 # =========================
 # CONFIG - CHANGE HERE
 # =========================
@@ -95,8 +101,14 @@ preproc = krs.Sequential(
 # =========================
 model_layers = [
     preproc,
+    # [EXAM_TODO_REGULARIZATION]
+    # Alternative examples:
+    # krs.layers.Conv2D(32, (3, 3), activation="relu", kernel_regularizer=krs.regularizers.L2(1e-4))
+    # krs.layers.Conv2D(32, (3, 3), activation="relu", kernel_regularizer=krs.regularizers.L1L2(l1=1e-6, l2=1e-4))
     krs.layers.Conv2D(32, (3, 3), activation="relu"),
     krs.layers.Conv2D(32, (3, 3), activation="relu"),
+    # [EXAM_TODO_DROPOUT]
+    # Alternative: increase/decrease SpatialDropout2D rate depending on overfitting.
     krs.layers.SpatialDropout2D(0.1),
     krs.layers.MaxPooling2D(pool_size=(2, 2)),
     krs.layers.Conv2D(64, (3, 3), activation="relu"),
@@ -111,6 +123,10 @@ model_layers = [
     ),
     krs.layers.Dropout(0.1),
     krs.layers.Dense(16, activation="relu"),
+    # [EXAM_TODO_ALTERNATIVE]
+    # Alternative examples:
+    # krs.layers.BatchNormalization()
+    # krs.layers.Activation("relu")
 ]
 
 # CHANGE HERE:
@@ -132,12 +148,17 @@ model.summary()
 if TASK_MODE == "binary":
     model.compile(
         loss=krs.losses.BinaryCrossentropy(),
+        # [EXAM_TODO_OPTIMIZER]
+        # Default: Adam. Alternative with momentum:
+        # optimizer=krs.optimizers.SGD(learning_rate=1e-3, momentum=0.9, nesterov=True)
         optimizer=krs.optimizers.Adam(),
         metrics=[krs.metrics.BinaryAccuracy(name="accuracy")],
     )
 else:
     model.compile(
         loss=krs.losses.SparseCategoricalCrossentropy(),
+        # [EXAM_TODO_OPTIMIZER]
+        # Same alternatives apply here for multiclass.
         optimizer=krs.optimizers.Adam(),
         metrics=[krs.metrics.SparseCategoricalAccuracy(name="accuracy")],
     )
@@ -151,6 +172,9 @@ callbacks = [
         filepath="best_model.keras", monitor="val_loss", save_best_only=True, verbose=1
     ),
 ]
+# [EXAM_TODO_ALTERNATIVE]
+# Optional callback alternatives:
+# callbacks.append(krs.callbacks.LearningRateScheduler(lambda epoch, lr: lr * 0.95))
 
 history = model.fit(
     train_ds,

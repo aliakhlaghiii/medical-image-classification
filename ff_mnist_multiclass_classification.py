@@ -21,6 +21,12 @@ HIDDEN_UNITS = [256, 128]
 DROPOUT_RATES = [0.3, 0.2]  # same length as HIDDEN_UNITS or empty []
 ACTIVATION = "relu"
 
+# EXAM TODO MAP (quick anchors to search):
+# - [EXAM_TODO_OPTIMIZER] where to switch optimizer / add momentum
+# - [EXAM_TODO_REGULARIZATION] where to add L1/L2 weight penalty
+# - [EXAM_TODO_DROPOUT] where to enable/disable dropout
+# - [EXAM_TODO_ALTERNATIVE] other common options (BatchNorm, LR schedule, etc.)
+
 # =========================
 # CHANGE HERE (binary vs multiclass)
 # =========================
@@ -108,13 +114,26 @@ def build_feedforward_model(input_dim, num_classes):
     layers = [keras.layers.Input(shape=(input_dim,), name="input")]
 
     for i, units in enumerate(HIDDEN_UNITS):
+        # [EXAM_TODO_REGULARIZATION]
+        # Alternative: add kernel_regularizer to Dense layers, for example:
+        # keras.layers.Dense(
+        #     units,
+        #     activation=ACTIVATION,
+        #     kernel_regularizer=keras.regularizers.L2(1e-4),
+        #     name=f"dense_{i+1}",
+        # )
         layers.append(
             keras.layers.Dense(units, activation=ACTIVATION, name=f"dense_{i+1}")
         )
+        # [EXAM_TODO_DROPOUT]
+        # Alternative: set DROPOUT_RATES[i] = 0.0 to disable, or larger value to increase regularization.
         if i < len(DROPOUT_RATES) and DROPOUT_RATES[i] > 0:
             layers.append(
                 keras.layers.Dropout(DROPOUT_RATES[i], name=f"dropout_{i+1}")
             )
+        # [EXAM_TODO_ALTERNATIVE]
+        # Alternative: add BatchNormalization between Dense and Dropout:
+        # layers.append(keras.layers.BatchNormalization(name=f"bn_{i+1}"))
 
     # CHANGE HERE:
     # - binary    -> Dense(1, sigmoid)
@@ -143,8 +162,14 @@ def compile_model(model):
         loss_fn = keras.losses.CategoricalCrossentropy()
         acc_metric = keras.metrics.CategoricalAccuracy(name="accuracy")
 
+    # [EXAM_TODO_OPTIMIZER]
+    # Default: Adam. Alternative with momentum:
+    # optimizer = keras.optimizers.SGD(learning_rate=LEARNING_RATE, momentum=0.9, nesterov=True)
+    # Alternative: RMSprop -> keras.optimizers.RMSprop(learning_rate=LEARNING_RATE, momentum=0.9)
+    optimizer = keras.optimizers.Adam(learning_rate=LEARNING_RATE)
+
     model.compile(
-        optimizer=keras.optimizers.Adam(learning_rate=LEARNING_RATE),
+        optimizer=optimizer,
         loss=loss_fn,
         metrics=[acc_metric],
     )
@@ -242,6 +267,10 @@ def main():
                 restore_best_weights=True
             )
         )
+    # [EXAM_TODO_ALTERNATIVE]
+    # Alternative callbacks:
+    # callbacks.append(keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=2))
+    # callbacks.append(keras.callbacks.ModelCheckpoint("best_ff_mnist.keras", save_best_only=True))
 
     test_cb = TestMetricsCallback(x_test, y_test)
     callbacks.append(test_cb)

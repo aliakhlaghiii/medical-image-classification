@@ -24,6 +24,12 @@ NUM_CHANNELS = 3
 NORMALIZE = True
 AUTOTUNE = tf.data.AUTOTUNE
 
+# EXAM TODO MAP (quick anchors to search):
+# - [EXAM_TODO_OPTIMIZER] where to change optimizer / momentum
+# - [EXAM_TODO_REGULARIZATION] where to add L1/L2
+# - [EXAM_TODO_DROPOUT] where to tune/remove dropout
+# - [EXAM_TODO_ALTERNATIVE] other possible approaches
+
 # =========================
 # CHANGE HERE (binary vs multiclass)
 # =========================
@@ -102,7 +108,12 @@ model = keras.Sequential([
     keras.layers.Input(shape=(input_dim,)),
 
     # hidden layer 1
+    # [EXAM_TODO_REGULARIZATION]
+    # Alternative:
+    # keras.layers.Dense(256, activation="mish", kernel_regularizer=keras.regularizers.L2(1e-4)),
     keras.layers.Dense(256, activation="mish"),
+    # [EXAM_TODO_DROPOUT]
+    # Alternative: change rate (0.0 disables dropout; higher means stronger regularization).
     keras.layers.Dropout(0.3),
 
     # hidden layer 2
@@ -116,6 +127,9 @@ model = keras.Sequential([
     # hidden layer 4
     keras.layers.Dense(32, activation="relu"),
     keras.layers.Dropout(0.1),
+    # [EXAM_TODO_ALTERNATIVE]
+    # Alternative: add BatchNormalization between Dense and Dropout.
+    # keras.layers.BatchNormalization(),
 
     # CHANGE HERE:
     # - binary     -> Dense(1, sigmoid)
@@ -128,6 +142,11 @@ model = keras.Sequential([
 # output/loss/metric must match the task mode.
 if TASK_MODE == "binary":
     model.compile(
+        # [EXAM_TODO_OPTIMIZER]
+        # Default here uses SGD+momentum.
+        # Alternative optimizer examples:
+        # optimizer=keras.optimizers.Adam(learning_rate=LEARNING_RATE)
+        # optimizer=keras.optimizers.RMSprop(learning_rate=LEARNING_RATE, momentum=0.9)
         optimizer=keras.optimizers.SGD(
             learning_rate=LEARNING_RATE,
             momentum=0.9,
@@ -138,6 +157,8 @@ if TASK_MODE == "binary":
     )
 else:
     model.compile(
+        # [EXAM_TODO_OPTIMIZER]
+        # Same alternatives apply here for multiclass case.
         optimizer=keras.optimizers.SGD(
             learning_rate=LEARNING_RATE,
             momentum=0.9,
@@ -165,6 +186,9 @@ callbacks = [
         restore_best_weights=True
     )
 ]
+# [EXAM_TODO_ALTERNATIVE]
+# Optional: save best model during training
+# callbacks.append(keras.callbacks.ModelCheckpoint("best_ff_image.keras", save_best_only=True))
 
 # =========================
 # TRAIN
