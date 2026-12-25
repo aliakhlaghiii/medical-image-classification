@@ -7,10 +7,13 @@ sigmoid positive-class scores for binary).
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.metrics import (
     ConfusionMatrixDisplay,
+    accuracy_score,
     auc,
     confusion_matrix,
     precision_score,
@@ -30,6 +33,16 @@ def _safe_div(num: np.ndarray, den: np.ndarray) -> np.ndarray:
     return np.divide(num, den, out=out, where=den != 0)
 
 
+def _show_or_save(fig, save_dir, filename):
+    """Save the figure when save_dir is given, otherwise show it on screen."""
+    fig.tight_layout()
+    if save_dir is None:
+        plt.show()
+    else:
+        fig.savefig(Path(save_dir) / filename, dpi=120)
+    plt.close(fig)
+
+
 def multiclass_eval(
     y_true,
     y_score,
@@ -37,8 +50,12 @@ def multiclass_eval(
     *,
     cm_title: str = "Confusion matrix (true → predicted)",
     roc_title: str = "ROC (one-vs-rest)",
+    save_dir=None,
 ):
-    """y_true: (N,) int class indices; y_score: (N, C) softmax probabilities."""
+    """
+    y_true: (N,) int class indices; y_score: (N, C) softmax probabilities.
+    Returns the metrics as a dict. Balanced accuracy is the mean recall over classes.
+    """
     y_true = _as_int_labels(y_true)
     y_score = np.asarray(y_score, dtype=float)
     y_pred = np.argmax(y_score, axis=1)
@@ -52,8 +69,7 @@ def multiclass_eval(
         ax=ax, xticks_rotation=45, colorbar=False
     )
     ax.set_title(cm_title)
-    plt.tight_layout()
-    plt.show()
+    _show_or_save(fig, save_dir, "confusion_matrix.png")
 
     row_sum = cm.sum(axis=1).astype(float)
     col_sum = cm.sum(axis=0).astype(float)
@@ -65,13 +81,12 @@ def multiclass_eval(
             f"  code {i} ({name}): recall={recall[i]:.4f}, precision={precision[i]:.4f}"
         )
 
-    print("\n sklearn macro recall / precision:")
-    print(
-        f"  recall_macro={recall_score(y_true, y_pred, average='macro', zero_division=0):.4f}"
-    )
-    print(
-        f"  precision_macro={precision_score(y_true, y_pred, average='macro', zero_division=0):.4f}"
-    )
+    accuracy = accuracy_score(y_true, y_pred)
+    balanced_accuracy = recall_score(y_true, y_pred, average="macro", zero_division=0)
+    macro_precision = precision_score(y_true, y_pred, average="macro", zero_division=0)
+    print(f"\nAccuracy: {accuracy:.4f}")
+    print(f"Balanced accuracy (macro recall): {balanced_accuracy:.4f}")
+    print(f"Macro precision: {macro_precision:.4f}")
 
     try:
         macro_auc = roc_auc_score(
@@ -79,6 +94,7 @@ def multiclass_eval(
         )
         print(f"\nMacro-averaged ROC AUC (OvR): {macro_auc:.4f}")
     except ValueError as e:
+        macro_auc = None
         print(f"\nMacro ROC AUC: n/a ({e})")
 
     pairs = []
@@ -93,11 +109,19 @@ def multiclass_eval(
             f"  {count:4d}  true {i} ({class_labels[i]}) → pred {j} ({class_labels[j]})"
         )
 
-    _plot_multiclass_roc_ovr(y_true, y_score, class_labels, title=roc_title)
-    return cm
+    _plot_multiclass_roc_ovr(y_true, y_score, class_labels, roc_title, save_dir)
+    return {
+        "accuracy": accuracy,
+        "balanced_accuracy": balanced_accuracy,
+        "macro_precision": macro_precision,
+        "macro_auc": macro_auc,
+        "recall_per_class": dict(zip(class_labels, recall.tolist())),
+        "precision_per_class": dict(zip(class_labels, precision.tolist())),
+        "confusion_matrix": cm.tolist(),
+    }
 
 
-def _plot_multiclass_roc_ovr(y_true, y_score, class_labels, title: str):
+def _plot_multiclass_roc_ovr(y_true, y_score, class_labels, title, save_dir=None):
     y_true = _as_int_labels(y_true)
     y_score = np.asarray(y_score, dtype=float)
     n_classes = y_score.shape[1]
@@ -123,8 +147,7 @@ def _plot_multiclass_roc_ovr(y_true, y_score, class_labels, title: str):
     ax.set_title(title)
     ax.legend(fontsize=7 if n_classes > 12 else 9, loc="lower right")
     ax.grid(alpha=0.3)
-    plt.tight_layout()
-    plt.show()
+    _show_or_save(fig, save_dir, "roc_curves.png")
 
 
 def binary_eval(
@@ -182,8 +205,6 @@ def binary_eval(
 
 def collect_labels_from_tf_dataset(dataset):
     """Stack integer labels from a tf.data.Dataset yielding (x, y)."""
-    import tensorflow as tf
-
     parts = []
     for _, labels in dataset:
         parts.append(labels.numpy())
