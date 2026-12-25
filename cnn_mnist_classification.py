@@ -23,14 +23,8 @@ VALIDATION_SPLIT = 0.1
 USE_EARLY_STOPPING = True
 PATIENCE = 3
 
-# EXAM TODO MAP (quick anchors to search):
-# - [EXAM_TODO_OPTIMIZER] where to switch optimizer / add momentum
-# - [EXAM_TODO_REGULARIZATION] where to add L1/L2 penalties
-# - [EXAM_TODO_DROPOUT] where to tune/remove dropout
-# - [EXAM_TODO_ALTERNATIVE] other options (BatchNorm, callbacks, etc.)
-
 # =========================
-# CHANGE HERE (binary vs multiclass)
+# TASK MODE (binary vs multiclass)
 # =========================
 # TASK_MODE:
 # - "multiclass": 10 classes (0..9)
@@ -76,9 +70,6 @@ def build_cnn(num_classes):
     model = keras.Sequential(name="mnist_cnn")
     model.add(keras.layers.Input(shape=(28, 28, 1), name="input"))
 
-    # [EXAM_TODO_REGULARIZATION]
-    # Alternative: add weight penalty in Conv2D/Dense:
-    # keras.layers.Conv2D(32, (3, 3), activation="relu", kernel_regularizer=keras.regularizers.L2(1e-4))
     model.add(keras.layers.Conv2D(32, (3, 3), activation="relu"))
     model.add(keras.layers.MaxPooling2D(pool_size=(2, 2)))
     model.add(keras.layers.Conv2D(64, (3, 3), activation="relu"))
@@ -86,14 +77,9 @@ def build_cnn(num_classes):
 
     model.add(keras.layers.Flatten())
     model.add(keras.layers.Dense(128, activation="relu"))
-    # [EXAM_TODO_DROPOUT]
-    # Alternative: Dropout(0.0) effectively disables it; larger rate gives stronger regularization.
     model.add(keras.layers.Dropout(0.2))
-    # [EXAM_TODO_ALTERNATIVE]
-    # Alternative: add BatchNorm before Dropout:
-    # model.add(keras.layers.BatchNormalization())
 
-    # CHANGE HERE:
+    # Depends on TASK_MODE:
     # - multiclass -> Dense(10, softmax)
     # - binary     -> Dense(1, sigmoid)
     if TASK_MODE == "multiclass":
@@ -106,7 +92,7 @@ def build_cnn(num_classes):
 
 def compile_model(model):
     """Compile with correct loss/metrics for selected mode."""
-    # CHANGE HERE:
+    # Depends on TASK_MODE:
     # output/loss/metric must always match TASK_MODE.
     if TASK_MODE == "multiclass":
         loss_fn = keras.losses.SparseCategoricalCrossentropy()
@@ -115,9 +101,6 @@ def compile_model(model):
         loss_fn = keras.losses.BinaryCrossentropy()
         metrics = [keras.metrics.BinaryAccuracy(name="accuracy")]
 
-    # [EXAM_TODO_OPTIMIZER]
-    # Default Adam. Alternative with momentum:
-    # optimizer = keras.optimizers.SGD(learning_rate=LEARNING_RATE, momentum=0.9, nesterov=True)
     optimizer = keras.optimizers.Adam(learning_rate=LEARNING_RATE)
 
     model.compile(
@@ -172,10 +155,6 @@ def main():
                 restore_best_weights=True,
             )
         )
-    # [EXAM_TODO_ALTERNATIVE]
-    # Optional training alternatives:
-    # callbacks.append(keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=1))
-    # callbacks.append(keras.callbacks.ModelCheckpoint("best_cnn_mnist.keras", save_best_only=True))
 
     history = model.fit(
         x_train,

@@ -1,4 +1,9 @@
-# feedforward_mnist_classification.py
+"""
+Feedforward network for MNIST with a mode switch:
+- Multiclass: digits 0..9
+- Binary: target digit vs all others
+"""
+
 import numpy as np
 import tensorflow as tf
 from tensorflow import keras
@@ -8,7 +13,7 @@ from classification_eval import binary_eval, multiclass_eval
 
 
 # =========================
-# 1) CONFIG (edit quickly in exam)
+# 1) CONFIG
 # =========================
 RANDOM_SEED = 42
 EPOCHS = 10
@@ -23,14 +28,8 @@ HIDDEN_UNITS = [256, 128]
 DROPOUT_RATES = [0.3, 0.2]  # same length as HIDDEN_UNITS or empty []
 ACTIVATION = "relu"
 
-# EXAM TODO MAP (quick anchors to search):
-# - [EXAM_TODO_OPTIMIZER] where to switch optimizer / add momentum
-# - [EXAM_TODO_REGULARIZATION] where to add L1/L2 weight penalty
-# - [EXAM_TODO_DROPOUT] where to enable/disable dropout
-# - [EXAM_TODO_ALTERNATIVE] other common options (BatchNorm, LR schedule, etc.)
-
 # =========================
-# CHANGE HERE (binary vs multiclass)
+# TASK MODE (binary vs multiclass)
 # =========================
 # TASK_MODE:
 # - "multiclass": normal MNIST 10 classes (0..9)
@@ -116,28 +115,15 @@ def build_feedforward_model(input_dim, num_classes):
     layers = [keras.layers.Input(shape=(input_dim,), name="input")]
 
     for i, units in enumerate(HIDDEN_UNITS):
-        # [EXAM_TODO_REGULARIZATION]
-        # Alternative: add kernel_regularizer to Dense layers, for example:
-        # keras.layers.Dense(
-        #     units,
-        #     activation=ACTIVATION,
-        #     kernel_regularizer=keras.regularizers.L2(1e-4),
-        #     name=f"dense_{i+1}",
-        # )
         layers.append(
             keras.layers.Dense(units, activation=ACTIVATION, name=f"dense_{i+1}")
         )
-        # [EXAM_TODO_DROPOUT]
-        # Alternative: set DROPOUT_RATES[i] = 0.0 to disable, or larger value to increase regularization.
         if i < len(DROPOUT_RATES) and DROPOUT_RATES[i] > 0:
             layers.append(
                 keras.layers.Dropout(DROPOUT_RATES[i], name=f"dropout_{i+1}")
             )
-        # [EXAM_TODO_ALTERNATIVE]
-        # Alternative: add BatchNormalization between Dense and Dropout:
-        # layers.append(keras.layers.BatchNormalization(name=f"bn_{i+1}"))
 
-    # CHANGE HERE:
+    # Depends on TASK_MODE:
     # - binary    -> Dense(1, sigmoid)
     # - multiclass -> Dense(num_classes, softmax)
     if TASK_MODE == "binary":
@@ -152,7 +138,7 @@ def build_feedforward_model(input_dim, num_classes):
 
 
 def compile_model(model):
-    # CHANGE HERE:
+    # Depends on TASK_MODE:
     # output/loss/metric must match task mode.
     if TASK_MODE == "binary":
         loss_fn = keras.losses.BinaryCrossentropy()
@@ -164,10 +150,6 @@ def compile_model(model):
         loss_fn = keras.losses.CategoricalCrossentropy()
         acc_metric = keras.metrics.CategoricalAccuracy(name="accuracy")
 
-    # [EXAM_TODO_OPTIMIZER]
-    # Default: Adam. Alternative with momentum:
-    # optimizer = keras.optimizers.SGD(learning_rate=LEARNING_RATE, momentum=0.9, nesterov=True)
-    # Alternative: RMSprop -> keras.optimizers.RMSprop(learning_rate=LEARNING_RATE, momentum=0.9)
     optimizer = keras.optimizers.Adam(learning_rate=LEARNING_RATE)
 
     model.compile(
@@ -178,35 +160,15 @@ def compile_model(model):
 
 
 # =========================
-# 6) CALLBACK: evaluate test set each epoch
+# 6) PLOTTING
 # =========================
-class TestMetricsCallback(keras.callbacks.Callback):
-    def __init__(self, x_test, y_test):
-        super().__init__()
-        self.x_test = x_test
-        self.y_test = y_test
-        self.test_losses = []
-        self.test_accuracies = []
-
-    def on_epoch_end(self, epoch, logs=None):
-        results = self.model.evaluate(
-            self.x_test, self.y_test, verbose=0, return_dict=True
-        )
-        self.test_losses.append(results["loss"])
-        self.test_accuracies.append(results["accuracy"])
-
-
-# =========================
-# 7) PLOTTING
-# =========================
-def plot_curves(history, test_callback):
+def plot_curves(history):
     epochs_range = range(1, len(history.history["loss"]) + 1)
 
     # Loss plot
     plt.figure(figsize=(8, 5))
     plt.plot(epochs_range, history.history["loss"], "r-", label="train_loss")
     plt.plot(epochs_range, history.history["val_loss"], "g-", label="val_loss")
-    plt.plot(epochs_range, test_callback.test_losses, "b-", label="test_loss")
     plt.title("Loss per Epoch")
     plt.xlabel("Epoch")
     plt.ylabel("Loss")
@@ -219,7 +181,6 @@ def plot_curves(history, test_callback):
     plt.figure(figsize=(8, 5))
     plt.plot(epochs_range, history.history["accuracy"], "r-", label="train_acc")
     plt.plot(epochs_range, history.history["val_accuracy"], "g-", label="val_acc")
-    plt.plot(epochs_range, test_callback.test_accuracies, "b-", label="test_acc")
     plt.title("Accuracy per Epoch")
     plt.xlabel("Epoch")
     plt.ylabel("Accuracy")
@@ -230,7 +191,7 @@ def plot_curves(history, test_callback):
 
 
 # =========================
-# 8) MAIN
+# 7) MAIN
 # =========================
 def main():
     (x_train, y_train), (x_test, y_test) = load_data()
@@ -269,13 +230,6 @@ def main():
                 restore_best_weights=True
             )
         )
-    # [EXAM_TODO_ALTERNATIVE]
-    # Alternative callbacks:
-    # callbacks.append(keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=2))
-    # callbacks.append(keras.callbacks.ModelCheckpoint("best_ff_mnist.keras", save_best_only=True))
-
-    test_cb = TestMetricsCallback(x_test, y_test)
-    callbacks.append(test_cb)
 
     history = model.fit(
         x_train,
@@ -317,8 +271,8 @@ def main():
             roc_title="MNIST (FF) binary ROC",
         )
 
-    # Plots: train/val/test for loss + accuracy
-    plot_curves(history, test_cb)
+    # Plots: train/val loss and accuracy
+    plot_curves(history)
 
 
 if __name__ == "__main__":
